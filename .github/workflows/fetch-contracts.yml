@@ -1,0 +1,63 @@
+name: Fetch CVP contracts
+
+# Every day ~04:15 Lithuanian winter time (05:15 summer time).
+# The CSV is published on the "data" branch (replaced daily, no history growth):
+# https://raw.githubusercontent.com/SauliusStrazdas/cvp-monitor-data/data/sutartys_YYYY-MM-DD.csv
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 2 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-cvp-contracts
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Download CVP IS export
+        run: python scripts/fetch_cvp_export.py "$RUNNER_TEMP/cvp"
+
+      - name: Publish to data branch
+        run: |
+          set -e
+          SRC="$RUNNER_TEMP/cvp"
+          WORK="$RUNNER_TEMP/databranch"
+          mkdir -p "$WORK"
+          cp "$SRC"/* "$WORK"/
+          cd "$WORK"
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "CVP contracts $(jq -r .date status.json)"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push -q -f origin data
+
+      - name: Record status on main (keeps scheduled workflows active)
+        run: |
+          set -e
+          mkdir -p output
+          cp "$RUNNER_TEMP/cvp/status.json" output/contracts_fetch_status.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/contracts_fetch_status.json
+          if git diff --cached --quiet; then
+            echo "No status change."
+          else
+            git commit -q -m "Contracts fetch status $(jq -r .date output/contracts_fetch_status.json)"
+            git push -q
+          fi
