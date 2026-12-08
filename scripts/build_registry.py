@@ -14,7 +14,21 @@ OUT_ENTITIES = Path("output/registry_entities.csv")
 OUT_BRANCHES = Path("output/registry_branches.csv")
 HASH_FILE = Path("output/source.sha256")
 
-MOJIBAKE_CHARS = set("þÐÞËëÈèÊêÙùÛûÌìÎîÏïðÑñÝý")
+MOJIBAKE_CHARS = set("þÐÞËëÈèÊêÙùÛûÌìÎîÏïðÑñÝýøØàÀáÁæÆ")
+
+
+def has_mojibake(text):
+    return any(ch in MOJIBAKE_CHARS for ch in str(text or ""))
+
+
+def outputs_need_rebuild():
+    for path in (OUT_ENTITIES, OUT_BRANCHES):
+        if not path.exists():
+            return True
+        if has_mojibake(path.read_text(encoding="utf-8-sig")):
+            print(f"OUTPUT_HAS_MOJIBAKE={path}")
+            return True
+    return False
 
 
 def norm(value):
@@ -164,7 +178,7 @@ def main():
     digest = hashlib.sha256(raw).hexdigest()
     old_hash = HASH_FILE.read_text(encoding="utf-8").strip() if HASH_FILE.exists() else ""
 
-    if digest == old_hash and OUT_ENTITIES.exists() and OUT_BRANCHES.exists():
+    if digest == old_hash and not outputs_need_rebuild():
         print("SOURCE_UNCHANGED=1")
         return
 
@@ -248,6 +262,9 @@ def main():
         raise RuntimeError(f"Programos klaida: entities eilučių skaičius {len(entities)}, turėjo būti 57.")
     if not branches:
         raise RuntimeError("Nesugeneruota nė viena registry_branches.csv eilutė.")
+    bad_cells = [str(v) for r in entities + branches for v in r if has_mojibake(v)]
+    if bad_cells:
+        raise RuntimeError(f"Išvestyje rasta sugadintų lietuviškų raidžių ({len(bad_cells)}), pvz.: {bad_cells[:3]}. Failai neįrašyti.")
 
     write_csv(OUT_ENTITIES, [
         "Nr", "Kategorija", "Juridinis_kodas", "Mokykla", "Istaigos_tipas", "Savivaldybe",
