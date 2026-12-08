@@ -102,7 +102,7 @@ def _read_with_encoding(parts, encoding):
     for part in parts:
         part.seek(0)
     import shapefile
-    reader = shapefile.Reader(shp=parts[0], shx=parts[1], dbf=parts[2], encoding=encoding)
+    reader = shapefile.Reader(shp=parts[0], shx=parts[1], dbf=parts[2], encoding=encoding, encodingErrors="replace")
     headers = [field[0] for field in reader.fields[1:]]
     rows = [list(record) for record in reader.iterRecords()]
     return headers, rows
