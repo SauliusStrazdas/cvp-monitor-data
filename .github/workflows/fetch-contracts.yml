@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Download CVP IS export
-        run: python scripts/fetch_cvp_export.py "$RUNNER_TEMP/cvp"
+        run: python -u scripts/fetch_cvp_export.py "$RUNNER_TEMP/cvp"
 
       - name: Publish to data branch
         run: |
