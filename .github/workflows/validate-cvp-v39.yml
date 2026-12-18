@@ -1,0 +1,23 @@
+name: CVP V3.9 synthetic integration only
+on:
+  push:
+    branches: [cvp-v39-virtual-validation]
+    paths: ['scripts/v39/**', '.github/workflows/validate-cvp-v39.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_integration
+        working-directory: scripts/v39
+      - run: python -m unittest -v test_upstream
+        working-directory: scripts/v39/upstream
