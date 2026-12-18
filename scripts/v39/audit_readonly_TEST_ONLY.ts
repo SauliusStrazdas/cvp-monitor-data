@@ -39,11 +39,11 @@ function main(workbook:ExcelScript.Workbook,todayIso:string):string {
   const linkIds=new Set<string>(),pairs=new Set<string>();let unknown=0;
   for(const r of l.r){const id=cell(l,r,"Sutarties_ID"),code=cell(l,r,"Juridinis_kodas"),p=id+"|"+cell(l,r,"Vietos_raktas");if(active.get(id)!==code||pairs.has(p))errors.push("Netinkamas ryšys "+id);pairs.add(p);linkIds.add(id);if(cell(l,r,"Ryšio_būsena")==="VIETA_NENUSTATYTA")unknown++;}
   for(const id of active.keys())if(!linkIds.has(id))errors.push("Nėra ryšio "+id);
-  let guaranteeNoDate=0;const docTypes:{[key:string]:number}={};
-  for(const r of d.r){const id=cell(d,r,"Sutarties_ID"),type=cell(d,r,"Dokumento_tipas");docTypes[type]=(docTypes[type]||0)+1;if(!arc.has(id))errors.push("Dokumentas be sutarties "+id);if(/garant/i.test(type)&&!cell(d,r,"Garantinio_rasto_data"))guaranteeNoDate++;}
+  let guaranteeNoDate=0,publishedGuaranteeNoDate=0,unpublishedGuaranteeNoDate=0;const docTypes:{[key:string]:number}={};
+  for(const r of d.r){const id=cell(d,r,"Sutarties_ID"),type=cell(d,r,"Dokumento_tipas");docTypes[type]=(docTypes[type]||0)+1;if(!arc.has(id))errors.push("Dokumentas be sutarties "+id);if(/garant/i.test(type)&&!cell(d,r,"Garantinio_rasto_data")){guaranteeNoDate++;if(cell(d,r,"Dokumento_yra")==="TAIP")publishedGuaranteeNoDate++;else unpublishedGuaranteeNoDate++;}}
   let formulas=0,cellErrors=0;
   for(const s of workbook.getWorksheets()){const range=s.getUsedRange(true);if(!range)continue;for(const row of range.getFormulas())for(const v of row)if(typeof v==="string"&&v.startsWith("="))formulas++;for(const row of range.getValueTypes())for(const v of row)if(v===ExcelScript.RangeValueType.error)cellErrors++;}
   if(cellErrors)errors.push("Excel klaidų: "+cellErrors);
-  const cf=workbook.getTables().map(t=>({name:t.getName(),rows:t.getRowCount(),address:t.getRange().getAddress(),rules:t.getRange().getConditionalFormats().map(f=>({type:String(f.getType()),range:f.getRange().getAddress()}))}));
-  return JSON.stringify({status:errors.length?"ERROR":"OK",errors,registry:reg.size,watched:[...reg.values()].filter(v=>v==="TAIP").length,current:active.size,archive:a.r.length,documents:d.r.length,docTypes,guaranteeNoDate,links:l.r.length,unknown,activeValue:cents/100,formulas,cellErrors,cf});
+  const cf=workbook.getTables().map(t=>({name:t.getName(),rows:t.getRowCount(),address:t.getRange().getAddress(),rules:t.getRange().getConditionalFormats().map(f=>({type:String(f.getType()),range:f.getRanges().getAddress(),formula:f.getType()===ExcelScript.ConditionalFormatType.custom?f.getCustom().getRule().getFormula():""}))}));
+  return JSON.stringify({status:errors.length?"ERROR":"OK",errors,registry:reg.size,watched:[...reg.values()].filter(v=>v==="TAIP").length,current:active.size,archive:a.r.length,documents:d.r.length,docTypes,guaranteeNoDate,publishedGuaranteeNoDate,unpublishedGuaranteeNoDate,links:l.r.length,unknown,activeValue:cents/100,formulas,cellErrors,cf});
 }
