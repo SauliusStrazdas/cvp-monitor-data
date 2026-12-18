@@ -1,0 +1,24 @@
+name: CVP V3.6 read-only validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/verified_snapshot.py"
+      - "scripts/registry_validation.py"
+      - "scripts/test_upstream.py"
+      - ".github/workflows/validate-cvp-v36.yml"
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/test_upstream.py
+  public-source-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read-only CVP export probe, no publication
+        run: python3 scripts/verified_snapshot.py --probe
