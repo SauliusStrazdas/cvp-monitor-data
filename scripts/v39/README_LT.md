@@ -7,11 +7,11 @@ V3.9 ištaisytas archyvo praradimas, kai stebėtos sutarties naujas galiojimas j
  
 ## Paleidimas (Python 3.12, Node 24, be papildomų paketų)
 Iš katalogo:
-- `node test.cjs` – 41 scenarijų bandymas (įskaitant 2 senų defektų atkūrimus).
+- `node test.cjs` – 41 scenarijų bandymas (tik asmeniniame pakete; senų scenarijų kodas į viešą šaką nekeltas).
 - `python -m unittest -v test_integration` – 17 integracinių bandymų.
 - `cd upstream && python -m unittest -v test_upstream` – 25 šaltinio ir registro bandymai.
 - `audit_readonly_TEST_ONLY.ts` – tik skaitymo Excel patikros kandidatas; Node sintaksės patikra nėra tikros Office Scripts API patikra.
-- `native_full_migration.ts` ir `native_full_verify_TEST_ONLY.ts` – ankstesnės V3.8 bandymo kopijos migravimo ir formatavimo įrankiai, ne paleisti šios versijos native testai.
+- Asmeniniame pakete: `native_full_migration.ts` ir `native_full_verify_TEST_ONLY.ts` – ankstesnės V3.8 bandymo kopijos migravimo ir formatavimo įrankiai, ne paleisti šios versijos native testai.
 
 Integracinis modelis:
 `capture.json` + 57 atskiros CSV imitacijos → hash / eilučių skaičius / kodų aprėptis / data / HTTP 200 / išorinio turinio apsauga → iš anksto validuojamas CSV → Office Script imitacija → nepriklausoma Python kontrolė → izoliuotas rezultatų katalogas, be publikavimo.
@@ -23,3 +23,5 @@ Vardas pagal datą, ne mtime; konfliktas arba pasenusi data blokuojami. Modelis 
 2. Patikrinti faktinę kiekvieno trūkstamo dokumento datą ir ryšį su vieta; neįrodytas reikšmes palikti kaip nežinomas.
 3. Bandomosios Excel kopijos native migracija, atskiras importo ir nepriklausomo audito palyginimas. Sąlyginio formatavimo diapazonus patikrinti augant lentelei. 
 4. Testinis Power Automate srautas vienu vykdymu, backup, patikra ir klaidų šaka; tik po 2 suplanuotų sėkmingų vykdymų + 7 dienų stebėsenos svarstyti produkcinį perjungimą. Senas aktyvus srautas neturi lygiagrečiai rašyti į naują darbaknygę.
+
+`python -m unittest -v test_vda` – 9 VDA antrinio sutikrinimo atvejai. Tai tik nepriklausomas palyginimas, ne importavimo šaltinis.
