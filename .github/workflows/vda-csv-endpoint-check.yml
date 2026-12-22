@@ -1,0 +1,32 @@
+name: V39 official VDA CSV endpoint - TEST ONLY
+on:
+  push:
+    branches: [cvp-v39-vda-source-check]
+    paths: ['.github/workflows/vda-csv-endpoint-check.yml']
+permissions:
+  contents: read
+jobs:
+  source-metadata:
+    if: github.ref == 'refs/heads/cvp-v39-vda-source-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check published official CSV URLs without downloading bulk data
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.error, sys, urllib.parse
+          base='https://data.gov.lt/datasets/2867/versions/1320/dynamic-resource/'
+          failed=False
+          for model in ('Sutartis','Salis'):
+              url=base+model+'/csv/download/'
+              try:
+                  request=urllib.request.Request(url,method='HEAD',headers={'Accept':'text/csv'})
+                  with urllib.request.urlopen(request,timeout=25) as response:
+                      print(json.dumps({'model':model,'http':response.status,'type':response.headers.get('Content-Type'),'size':response.headers.get('Content-Length'),'host':urllib.parse.urlparse(response.geturl()).hostname,'method':'HEAD','coverage':'UNVERIFIED','safeToPublish':False}),flush=True)
+                      if not 200<=response.status<300:failed=True
+              except urllib.error.HTTPError as error:
+                  failed=True; print(json.dumps({'model':model,'http':error.code,'method':'HEAD','safeToPublish':False}),flush=True)
+              except (TimeoutError,urllib.error.URLError,ValueError) as error:
+                  failed=True; print(json.dumps({'model':model,'error':type(error).__name__,'method':'HEAD','safeToPublish':False}),flush=True)
+          sys.exit(int(failed))
+          PY
