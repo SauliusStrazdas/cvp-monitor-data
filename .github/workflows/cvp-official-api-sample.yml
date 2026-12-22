@@ -1,0 +1,58 @@
+name: V39 official VPT procurement API sample - TEST ONLY
+on:
+  push:
+    branches: [cvp-v39-vda-source-check]
+    paths: ['.github/workflows/cvp-official-api-sample.yml']
+permissions:
+  contents: read
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/cvp-v39-vda-source-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read-only public VPT API schema check; never log or store access key
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.error, sys, re, html
+          from html.parser import HTMLParser
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener=urllib.request.build_opener(NoRedirect())
+          doc='https://vpt.lrv.lt/lt/naujienos-3/del-api-funkcionalumo-papildymo-w0Y/'
+          url='https://viesiejipirkimai.lt/epps-integration/api/cft-details-export'
+          class TextExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True); self.parts=[]
+              def handle_data(self,data):self.parts.append(data)
+          stage='official_public_documentation'
+          try:
+              with opener.open(doc,timeout=25) as response:
+                  raw=response.read(1500001)
+                  if len(raw)>1500000:raise ValueError("documentation too large")
+              parser=TextExtractor(); parser.feed(raw.decode('utf-8'))
+              matches=re.findall(r'["“”]apiKey["“”]\s*=\s*["“”]([0-9a-fA-F-]{36})["“”]', ' '.join(parser.parts))
+              if len(set(matches))!=1: raise ValueError("public documented parameter not uniquely identified")
+              # Only use the officially published parameter at the exact official API.
+              # Do not log, commit, save, or transmit it anywhere else.
+              stage='official_procurement_api'
+              req=urllib.request.Request(url,data=json.dumps({"pageSize":20,"pageNum":2}).encode(),headers={"Accept":"application/json","Content-Type":"application/json","apiKey":matches[0]},method="POST")
+              with opener.open(req,timeout=35) as res:
+                  print(json.dumps({"http":res.status,"contentType":res.headers.get("Content-Type"),"safeToPublish":False}),flush=True)
+                  raw=res.read(2000001)
+                  if len(raw)>2000000 or "json" not in res.headers.get("Content-Type","").lower(): raise ValueError("Invalid response")
+                  data=json.loads(raw)
+                  def schema(obj, depth=0):
+                      if depth>=4:return type(obj).__name__
+                      if isinstance(obj,dict):return {k:schema(v,depth+1) for k,v in obj.items() if isinstance(k,str) and len(k)<100}
+                      if isinstance(obj,list):return {"count":len(obj),"item":schema(obj[0],depth+1) if obj else None}
+                      return type(obj).__name__
+                  print(json.dumps({"schema":schema(data),"scope":"page 2, at most 20 procurement records; not contract coverage","safeToPublish":False},ensure_ascii=False),flush=True)
+                  if not isinstance(data,(dict,list)) or not data:raise ValueError("Empty or invalid envelope")
+          except urllib.error.HTTPError as e:
+              print(json.dumps({"stage":stage,"status":"UNVERIFIED","http":e.code,"safeToPublish":False}),flush=True);sys.exit(1)
+          except (ValueError,TimeoutError,urllib.error.URLError,UnicodeError) as e:
+              print(json.dumps({"stage":stage,"status":"UNVERIFIED","error":type(e).__name__,"safeToPublish":False}),flush=True);sys.exit(1)
+          PY
