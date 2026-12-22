@@ -1,0 +1,25 @@
+name: V39 official VDA source sample - TEST ONLY
+on:
+  push:
+    branches: [cvp-v39-vda-source-check]
+    paths: ['scripts/vda_source_check/**', '.github/workflows/vda-source-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vda-source-check
+  cancel-in-progress: false
+jobs:
+  source-check:
+    if: github.ref == 'refs/heads/cvp-v39-vda-source-check'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v
+        working-directory: scripts/vda_source_check
+      - run: python -u vda_target_probe.py
+        working-directory: scripts/vda_source_check
